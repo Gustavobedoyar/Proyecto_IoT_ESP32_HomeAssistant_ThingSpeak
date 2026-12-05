@@ -1,0 +1,160 @@
+
+esphome:
+  name: esphome-web-71e1d8
+  friendly_name: Esp32
+  min_version: 2026.4.0
+  name_add_mac_suffix: false
+
+esp32:
+  variant: esp32
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+captive_portal:
+
+globals:
+  - id: movimiento_activo
+    type: bool
+    initial_value: 'false'
+  - id: llama_activa
+    type: bool
+    initial_value: 'false'
+
+output:
+  - platform: gpio
+    pin: GPIO16
+    id: out_luz_1
+  - platform: gpio
+    pin: GPIO17
+    id: out_luz_2
+  - platform: gpio
+    pin: GPIO21
+    id: out_luz_3
+  - platform: gpio
+    pin: GPIO22
+    id: out_luz_4
+  - platform: gpio
+    pin: GPIO12
+    id: out_luz_5
+  - platform: gpio
+    pin: GPIO13
+    id: out_luz_garaje
+  - platform: ledc
+    pin: GPIO18
+    id: servo_pwm
+    frequency: 50Hz
+
+light:
+  - platform: binary
+    name: "Luz sala"
+    id: luz_1
+    output: out_luz_1
+  - platform: binary
+    name: "Luz cocina"
+    id: luz_2
+    output: out_luz_2
+  - platform: binary
+    name: "Luz habitación 1"
+    id: luz_3
+    output: out_luz_3
+  - platform: binary
+    name: "Luz habitación 2"
+    id: luz_5
+    output: out_luz_5
+  - platform: binary
+    name: "Luz baño"
+    id: luz_4
+    output: out_luz_4
+  - platform: binary
+    name: "Luz garaje"
+    id: luz_garaje
+    output: out_luz_garaje
+
+switch:
+  - platform: gpio
+    pin: GPIO26
+    name: "Ventilador"
+    id: ventilador
+    restore_mode: RESTORE_DEFAULT_OFF
+  - platform: gpio
+    pin: GPIO25
+    name: "Buzzer"
+    id: buzzer
+    restore_mode: ALWAYS_OFF
+
+servo:
+  - id: puerta_servo
+    output: servo_pwm
+    min_level: 2.5%
+    max_level: 12.5%
+
+cover:
+  - platform: template
+    name: "Puerta garaje"
+    id: puerta_garaje
+    device_class: garage
+    optimistic: true
+    open_action:
+      - servo.write:
+          id: puerta_servo
+          level: 1.0
+    close_action:
+      - servo.write:
+          id: puerta_servo
+          level: 0.0
+
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO27
+      mode: INPUT_PULLDOWN
+    name: "Movimiento sala"
+    device_class: motion
+    id: pir
+    on_press:
+      - lambda: 'id(movimiento_activo) = true;'
+      - script.execute: sonar_buzzer
+      - script.stop: apagar_luces
+      - light.turn_on: luz_1
+      - light.turn_on: luz_2
+      - light.turn_on: luz_3
+      - light.turn_on: luz_5
+      - light.turn_on: luz_4
+    on_release:
+      - lambda: 'id(movimiento_activo) = false;'
+      - script.execute: apagar_luces
+
+script:
+  - id: apagar_luces
+    mode: restart
+    then:
+      - delay: 30s
+      - light.turn_off: luz_1
+      - light.turn_off: luz_2
+      - light.turn_off: luz_3
+      - light.turn_off: luz_5
+      - light.turn_off: luz_4
+
+  - id: sonar_buzzer
+    mode: single
+    then:
+      - while:
+          condition:
+            lambda: 'return id(movimiento_activo) || id(llama_activa);'
+          then:
+            - switch.turn_on: buzzer
+            - delay: 300ms
+            - switch.turn_off: buzzer
+            - delay: 300ms
+      - switch.turn_off: buzzer
