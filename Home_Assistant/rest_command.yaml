@@ -1,12 +1,10 @@
 
-# Envio de datos desde Home Assistant hacia ThingSpeak
-# No incluir claves API reales en el repositorio publico.
+# Envío de datos desde Home Assistant hacia ThingSpeak
+# No incluir claves API reales en el repositorio público.
 
 enviar_datos_thingspeak:
-  url: "https://api.thingspeak.com/update"
+  url: !secret thingspeak_update_url
   method: POST
   content_type: "application/x-www-form-urlencoded"
   payload: >-
-    api_key=REEMPLAZAR_CON_WRITE_API_KEY
-    &field1={{ 1 if is_state('binary_sensor.esp32_movimiento_sala', 'on') else 0 }}
-    &field2={{ 1 if is_state('light.esp32_luz_sala', 'on') else 0 }}
+    field1={{ 1 if is_state('binary_sensor.esp32_movimiento_sala', 'on') else 0 }}&field2={{ 1 if is_state('light.esp32_luz_sala', 'on') else 0 }}
